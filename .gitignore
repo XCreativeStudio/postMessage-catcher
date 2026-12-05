@@ -11,3 +11,9 @@ coverage/
 *.pem
 .env
 .env.*
+# Local Chrome Web Store config holds the publisher/item ids; the committed
+# template is .cws.example.json. Never commit the real one.
+.cws.json
+# Chrome Web Store service-account keys never live in the repository.
+service-account*.json
+service-account*.json.*

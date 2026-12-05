@@ -1,0 +1,5 @@
+{
+  "publisherId": "<publisher id from the Settings page URL>",
+  "itemId": "<32-character extension id>",
+  "zip": ".output/*-chrome.zip"
+}

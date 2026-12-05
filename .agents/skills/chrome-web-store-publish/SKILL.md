@@ -1,0 +1,182 @@
+---
+name: chrome-web-store-publish
+description: Use when uploading or publishing a Chrome extension to the Chrome Web Store (API v2) — first-time service-account setup, checking credentials, and running upload / publish / release / status / cancel from any extension repository, locally or in CI.
+---
+
+# Publish a Chrome extension to the Chrome Web Store (API v2)
+
+`cws` is a zero-dependency Node CLI (≥ 22) for the Chrome Web Store Publish API
+v2. It authenticates with a Google Cloud service account, uploads a zip,
+submits it for review, and reports status.
+
+## Getting the CLI into the repository
+
+Nothing is installed next to this file: GitHub is the source. Use whichever
+form is already available, from the repository root:
+
+```sh
+npx cws-release <command>              # installed as a dev dependency, or fetched
+npm run cws <command>                  # if package.json has "scripts": { "cws": "cws" }
+node <skill-dir>/cws.mjs <command>     # this clone, no network
+```
+
+The package name comes first and the command second — **no `--` separator**,
+which the CLI would reject as an unknown option. Both npm forms run with the
+repository root as cwd, so `.cws.json` resolves correctly. Run `cws init` once
+per repository: it writes the `.cws.json` template and copies this skill into
+`.agents/skills/` when missing. Never run `npx cws-publish` — that npm name is
+an unrelated project.
+
+A clone whose `cws.mjs --help` shows no `init` line predates `init`; run it with
+the npx form above.
+
+## Preconditions
+
+- The item already exists in the store: the **first** upload and the listing,
+  privacy and visibility tabs are done by hand in the
+  [Developer Dashboard](https://chrome.google.com/webstore/devconsole). The API
+  cannot create items.
+- The publisher account has 2-step verification enabled.
+- A service account has been added once under **Account** in the dashboard.
+  Only one service account can be added per publisher; the same key works for
+  every item under that publisher.
+- The manifest version is strictly greater than the published one.
+
+## One-time setup
+
+1. Google Cloud Console: create/select a project and enable **Chrome Web Store API**.
+2. Create a service account (no IAM roles needed) and download a JSON key.
+3. Developer Dashboard → **Account** → add the service-account email.
+4. Copy the **Publisher ID** (Publisher → Settings) and the **item ID**
+   (the 32-character extension ID).
+
+Keep the key outside the repository, for example `~/.config/cws/service-account.json` (mode 600):
+
+```sh
+export CWS_SERVICE_ACCOUNT_FILE="$HOME/.config/cws/service-account.json"
+```
+
+In CI, put the whole JSON in a secret and export it as `CWS_SERVICE_ACCOUNT`.
+
+## Repository config
+
+Commit identifiers only — never secrets:
+
+```json
+{ "publisherId": "...", "itemId": "<32-char extension id>", "zip": ".output/*-chrome.zip" }
+```
+
+Environment variables override the file: `CWS_PUBLISHER_ID`, `CWS_ITEM_ID`
+(`CWS_EXTENSION_ID` also works), `CWS_ZIP`, `CWS_PUBLISH_TYPE`.
+
+## Commands
+
+Run from the repository root. `node <skill-dir>/cws.mjs …` and
+`npm run cws …` both resolve `.cws.json` from there.
+
+```sh
+cws init               # write .cws.json + this skill into the current repository
+cws check              # prove the credentials work, then print the item status
+cws upload             # upload .cws.json's zip (or: cws upload path/to.zip)
+cws publish            # submit the uploaded package for review
+cws release            # upload + publish + print the resulting status
+cws status             # published / submitted revision state
+cws cancel             # cancel a submission that is under review
+```
+
+`cws check` first, every time: it separates "the secret is set" from "the
+secret works" in three seconds.
+
+Options: `--staged` (STAGED_PUBLISH: approved but not deployed), `--live`
+(DEFAULT_PUBLISH), `--block-on-warnings`, `--json`, `--timeout <ms>`,
+`--config <path>`, `--api <url>` (mock stores), `--force` (with `init`).
+
+## Always pass `--json`
+
+Do not parse the human output. With `--json`:
+
+- success: stdout is `{ "ok": true, "command": "<name>", "data": { ...raw API } }`;
+- failure: stderr holds one line starting with `cws:json ` followed by
+  `{ "ok": false, "error": { "code", "status", "reason", "message", "hint" } }`.
+
+Branch on `error.code`, never on the message text:
+
+| `code` | What it means | Do next |
+| --- | --- | --- |
+| `NO_CREDENTIALS` | No key or token in the environment | Ask the user for `CWS_SERVICE_ACCOUNT_FILE`; do not retry |
+| `CREDENTIALS_UNREADABLE` | Key file missing or malformed | Ask for the whole key file; newlines are often lost |
+| `AUTH_FAILED` | Google rejected the token | Re-run the token exchange once; two failures means the key is wrong |
+| `PUBLISHER_FORBIDDEN` | Account not authorized | The user must add the service account in the dashboard |
+| `ITEM_NOT_FOUND` | Wrong `itemId`/`publisherId` | Fix `.cws.json`; do not retry |
+| `ITEM_STATE_CONFLICT` | State blocks this | Run `cws status`, report the state |
+| `RATE_LIMITED` | Throttled | Back off (seconds to minutes), then retry once |
+| `UPLOAD_REJECTED` | Package rejected | Report the reason; usually the version did not increase |
+| `UPLOAD_TIMEOUT` | Async upload did not settle | Report and suggest `--timeout`; do not re-upload blindly |
+| `MISCONFIGURED` / `INVALID_PACKAGE` | Repository problem | Fix, then retry |
+| `USAGE` | Bad arguments (exit 2) | Fix the command; never retry unchanged |
+
+Extract the envelope with `sed -n 's/^cws:json //p' <stderr>` and parse it as
+JSON; everything else on stderr is progress text.
+
+## Guardrails
+
+- **Publishing is not going live.** `DEFAULT_PUBLISH` means "publish after
+  approval"; the item is in review until Google approves it. Report the state,
+  never say "live" unless `fetchStatus` says `PUBLISHED`.
+- **Version must increase.** The store rejects an upload whose manifest version
+  is not greater than the published one.
+- **The API does not touch the listing.** Screenshots, description, privacy
+  answers, visibility and pricing are dashboard-only.
+- **Visibility changes need one manual publish** before the API can publish
+  again.
+- Never commit, echo, or log the service-account key. Do not put it in
+  `.cws.json`, and do not include tokens in error output.
+- `STAGED_PUBLISH` is the right default when a human should decide when to
+  deploy; `DEFAULT_PUBLISH` is right for tag-driven releases that are already
+  reviewed.
+
+## CI (GitHub Actions)
+
+Prefer the Action — it installs the CLI and returns `result` (the JSON
+envelope) and `code` (the error code) as outputs:
+
+```yaml
+- uses: XCreativeStudio/cws-release@v1
+  with:
+    command: release
+    zip: .output/*-chrome.zip
+  env:
+    CWS_SERVICE_ACCOUNT: ${{ secrets.CWS_SERVICE_ACCOUNT }}
+```
+
+Or inline, with no extra action:
+
+```yaml
+- run: npm i -g cws-release
+- run: cws release
+  env:
+    CWS_SERVICE_ACCOUNT: ${{ secrets.CWS_SERVICE_ACCOUNT }}
+    CWS_ZIP: .output/*-chrome.zip
+```
+
+The CLI has no dependencies, so the install step only clones and caches it; no
+`pnpm install` is needed. `npx cws-release release` also works as a single
+step — the cache warm-up is the only cost from then on.
+
+## Troubleshooting
+
+| Symptom | Cause |
+| --- | --- |
+| `error.code` is the first thing to read | See the table above; the message is for the user |
+| `HTTP 401` from the API | Token expired (≈1 h) or the key is wrong; re-run the token exchange |
+| `HTTP 403 PERMISSION_DENIED` | Service account not added to this publisher, or wrong `publisherId` |
+| `HTTP 404` on `:fetchStatus` | Wrong `itemId`/`publisherId`, or the item does not exist yet |
+| `upload FAILED` | Version not increased, invalid manifest, or package too large (2 GB) |
+| `upload still IN_PROGRESS` | Poll longer with `--timeout`; check the dashboard |
+| `not valid JSON` for `CWS_SERVICE_ACCOUNT` | Newlines in `private_key` were lost — paste the whole file |
+
+## Output
+
+Report the uploaded version, the publish state returned by the API, and the
+published/submitted status. If anything fails, quote the API's reason and stop;
+do not retry a publish blindly.
