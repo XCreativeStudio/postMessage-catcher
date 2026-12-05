@@ -101,6 +101,13 @@ export default defineBackground(() => {
     }
   };
 
+  /** Drop a tab's buffer, badge and any panel showing it. */
+  const clearTab = (tabId: number): void => {
+    buffers.delete(tabId);
+    updateBadge(tabId, 0);
+    broadcast(tabId, { type: 'cleared', tabId });
+  };
+
   const compactForStorage = (entry: CapturedMessage): CapturedMessage => {
     let json: string;
     try {
@@ -211,11 +218,21 @@ export default defineBackground(() => {
       }
 
       case 'pmc:clear': {
-        buffers.delete(message.tabId);
-        updateBadge(message.tabId, 0);
-        broadcast(message.tabId, { type: 'cleared', tabId: message.tabId });
+        const cleared = buffers.get(message.tabId)?.length ?? 0;
+        clearTab(message.tabId);
         schedulePersist();
-        return { ok: true };
+        return { ok: true, cleared };
+      }
+
+      case 'pmc:clear-all': {
+        // Master switch went off in the popup: "I am done watching everything."
+        let cleared = 0;
+        for (const [tabId, list] of [...buffers]) {
+          cleared += list.length;
+          clearTab(tabId);
+        }
+        schedulePersist();
+        return { ok: true, cleared };
       }
     }
   };
@@ -251,9 +268,7 @@ export default defineBackground(() => {
           return;
         }
         if (raw.type === 'clear') {
-          buffers.delete(raw.tabId);
-          updateBadge(raw.tabId, 0);
-          broadcast(raw.tabId, { type: 'cleared', tabId: raw.tabId });
+          clearTab(raw.tabId);
           schedulePersist();
           return;
         }

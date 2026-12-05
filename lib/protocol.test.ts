@@ -39,6 +39,7 @@ describe('isRuntimeRequest', () => {
     expect(isRuntimeRequest({ type: 'pmc:set-recording', tabId: 1, enabled: false })).toBe(true);
     expect(isRuntimeRequest({ type: 'pmc:get-state', tabId: 1 })).toBe(true);
     expect(isRuntimeRequest({ type: 'pmc:clear', tabId: 1 })).toBe(true);
+    expect(isRuntimeRequest({ type: 'pmc:clear-all' })).toBe(true);
   });
 
   it('rejects malformed requests', () => {

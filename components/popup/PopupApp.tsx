@@ -1,8 +1,9 @@
 import { Github, Monitor, Moon, Sun, Terminal } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   DEFAULT_SETTINGS,
   STORAGE_KEYS,
+  type ClearedResponse,
   type RuntimeRequest,
   type Settings,
 } from '../../lib/protocol';
@@ -16,6 +17,7 @@ import {
   type ThemeMode,
 } from '../../lib/theme';
 import { cn } from '../../lib/utils';
+import { Badge } from '../ui/Badge';
 
 function Switch({
   checked,
@@ -53,6 +55,7 @@ function Switch({
 
 function SettingRow({
   title,
+  badge,
   description,
   checked,
   onChange,
@@ -60,7 +63,8 @@ function SettingRow({
   disabled = false,
 }: {
   title: string;
-  description: string;
+  badge?: ReactNode;
+  description: ReactNode;
   checked: boolean;
   onChange: () => void;
   label: string;
@@ -69,8 +73,14 @@ function SettingRow({
   return (
     <div className="flex items-center gap-3 px-2.5 py-2">
       <div className="min-w-0 flex-1">
-        <p className="text-[12px] font-medium leading-tight">{title}</p>
-        <p className="mt-0.5 truncate text-[10px] leading-tight text-muted" title={description}>
+        <p className="flex items-center gap-1.5 text-[12px] font-medium leading-tight">
+          <span className="truncate">{title}</span>
+          {badge}
+        </p>
+        <p
+          className="mt-0.5 truncate text-[10px] leading-tight text-muted"
+          title={typeof description === 'string' ? description : undefined}
+        >
           {description}
         </p>
       </div>
@@ -85,7 +95,10 @@ export function PopupApp() {
   const [count, setCount] = useState(0);
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
   const [theme, setTheme] = useState<ThemeMode>('system');
+  /** Transient confirmation shown in place of a switch's description. */
+  const [flash, setFlash] = useState<{ row: 'tab' | 'master'; text: string } | null>(null);
   const unsupportedRef = useRef(0);
+  const flashTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     chrome.storage.local.get(STORAGE_KEYS.settings, (stored) => {
@@ -146,6 +159,22 @@ export function PopupApp() {
     return () => media.removeEventListener('change', onChange);
   }, [theme]);
 
+  useEffect(
+    () => () => {
+      if (flashTimerRef.current !== null) window.clearTimeout(flashTimerRef.current);
+    },
+    [],
+  );
+
+  const showFlash = (row: 'tab' | 'master', text: string) => {
+    setFlash({ row, text });
+    if (flashTimerRef.current !== null) window.clearTimeout(flashTimerRef.current);
+    flashTimerRef.current = window.setTimeout(() => {
+      flashTimerRef.current = null;
+      setFlash(null);
+    }, 4000);
+  };
+
   const cycleTheme = () => {
     const next = nextTheme(theme);
     setTheme(next);
@@ -158,10 +187,25 @@ export function PopupApp() {
     if (tabId === null) return;
     const next = !recording;
     setRecording(next);
+    setFlash(null);
     chrome.runtime.sendMessage(
       { type: 'pmc:set-recording', tabId, enabled: next } satisfies RuntimeRequest,
       () => {
         void chrome.runtime.lastError;
+      },
+    );
+    // The popup switch means "stop caring about this tab", so the history goes
+    // with it. The panel's Record pill is a pause and keeps the entries.
+    if (next) return;
+    setCount(0);
+    chrome.runtime.sendMessage(
+      { type: 'pmc:clear', tabId } satisfies RuntimeRequest,
+      (response: unknown) => {
+        void chrome.runtime.lastError;
+        const cleared = (response as ClearedResponse | undefined)?.cleared ?? 0;
+        if (cleared > 0) {
+          showFlash('tab', `Paused · ${cleared} ${cleared === 1 ? 'message' : 'messages'} cleared`);
+        }
       },
     );
   };
@@ -169,24 +213,51 @@ export function PopupApp() {
   const toggleMaster = () => {
     const next: Settings = { ...settings, enabled: !settings.enabled };
     setSettings(next);
+    setFlash(null);
     chrome.storage.local.set({ [STORAGE_KEYS.settings]: next });
     // Let the worker apply the change, then refresh the effective state instead
     // of waiting a full poll interval for the switch to catch up.
     window.setTimeout(refresh, 120);
+    // Switching everything off is the "I am done" gesture: clear every tab.
+    if (next.enabled) return;
+    chrome.runtime.sendMessage(
+      { type: 'pmc:clear-all' } satisfies RuntimeRequest,
+      (response: unknown) => {
+        void chrome.runtime.lastError;
+        const cleared = (response as ClearedResponse | undefined)?.cleared ?? 0;
+        setCount(0);
+        if (cleared > 0) {
+          showFlash('master', `Off · ${cleared} ${cleared === 1 ? 'message' : 'messages'} cleared`);
+        }
+      },
+    );
   };
 
   const version = chrome.runtime.getManifest().version;
   const live = recording && settings.enabled;
 
-  const recordingDescription = !settings.enabled
-    ? 'Turn on “Capture on all sites” first'
-    : !recording
-      ? count > 0
-        ? `Paused · ${count} kept`
-        : 'Paused for this tab'
-      : count > 0
-        ? `Recording all frames · ${count} ${count === 1 ? 'msg' : 'msgs'}`
-        : 'Recording all frames';
+  const tabBadge =
+    count > 0 ? (
+      <Badge tone="count" size="md">
+        {count} {live ? (count === 1 ? 'msg' : 'msgs') : 'kept'}
+      </Badge>
+    ) : null;
+
+  const tabDescription: ReactNode =
+    flash?.row === 'tab'
+      ? flash.text
+      : !settings.enabled
+        ? 'Turn on “Capture on all sites” first'
+        : !recording
+          ? 'Paused for this tab'
+          : 'Recording all frames';
+
+  const masterDescription: ReactNode =
+    flash?.row === 'master'
+      ? flash.text
+      : settings.enabled
+        ? 'On for every tab you open'
+        : 'Off — nothing is captured';
 
   return (
     <div className="flex w-full flex-col gap-2.5 p-3">
@@ -215,16 +286,15 @@ export function PopupApp() {
               <Monitor size={13} />
             )}
           </button>
-          <span className="rounded-full border border-line px-1.5 py-0.5 text-[9px] font-medium tabular-nums text-muted">
-            v{version}
-          </span>
+          <Badge>v{version}</Badge>
         </div>
       </header>
 
       <section className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-raised">
         <SettingRow
           title="Record this tab"
-          description={recordingDescription}
+          badge={tabBadge}
+          description={tabDescription}
           checked={live}
           onChange={toggleRecording}
           label="Record this tab"
@@ -232,12 +302,16 @@ export function PopupApp() {
         />
         <SettingRow
           title="Capture on all sites"
-          description={settings.enabled ? 'On for every tab you open' : 'Off — nothing is captured'}
+          description={masterDescription}
           checked={settings.enabled}
           onChange={toggleMaster}
           label="Capture on all sites"
         />
       </section>
+
+      <p className="px-1 text-[10px] leading-relaxed text-muted">
+        Turning a switch off also clears the messages it captured.
+      </p>
 
       <p className="flex items-start gap-1.5 text-[10px] leading-relaxed text-muted">
         <Terminal size={12} className="mt-px shrink-0" />

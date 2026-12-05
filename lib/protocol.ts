@@ -113,7 +113,9 @@ export type RuntimeRequest =
   | { type: 'pmc:batch'; entries: ProbePayload[] }
   | { type: 'pmc:set-recording'; tabId: number; enabled: boolean }
   | { type: 'pmc:get-state'; tabId: number }
-  | { type: 'pmc:clear'; tabId: number };
+  | { type: 'pmc:clear'; tabId: number }
+  /** Popup turned the master switch off: clear every tab's buffer and badge. */
+  | { type: 'pmc:clear-all' };
 
 export interface HelloResponse {
   ok: true;
@@ -130,8 +132,18 @@ export interface StateResponse {
   count: number;
 }
 
+/** Answer to `pmc:clear` / `pmc:clear-all`: how many entries the request removed. */
+export interface ClearedResponse {
+  ok: true;
+  cleared: number;
+}
+
 export type RuntimeResponse =
-  HelloResponse | StateResponse | { ok: true } | { ok: false; error: string };
+  | HelloResponse
+  | StateResponse
+  | ClearedResponse
+  | { ok: true }
+  | { ok: false; error: string };
 
 export type PanelInbound =
   | {
@@ -178,6 +190,8 @@ export function isRuntimeRequest(value: unknown): value is RuntimeRequest {
     case 'pmc:get-state':
     case 'pmc:clear':
       return typeof value.tabId === 'number';
+    case 'pmc:clear-all':
+      return true;
     default:
       return false;
   }

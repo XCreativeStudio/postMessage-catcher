@@ -207,6 +207,11 @@ relationship and the origin — not a fake frame id.
   works.
 - History deliberately survives page reloads and worker suspension: that is the
   feature that lets you open the panel _after_ the bug.
+- Turning a switch **off in the popup** clears what that switch was capturing:
+  the per-tab switch drops one tab's buffer and badge (`pmc:clear`), the master
+  switch drops every tab's (`pmc:clear-all`). The panel's Record pill is a pause
+  and keeps the entries, so the same flag has two entry points with different
+  intent. Per-tab pause state is never reset by either.
 
 ---
 
@@ -250,7 +255,9 @@ buffer stays responsive.
 - **Keyboard** — `⌘F`/`Ctrl+F` search, `↑`/`↓` move selection, `Esc` clear.
 - **Popup** — one settings card with the per-tab and master switches (the
   per-tab switch disables itself when the master switch is off), the buffer
-  count inline in the state line, and a one-line DevTools hint. 320 px wide.
+  count as a hairline badge beside the row title (`components/ui/Badge.tsx`, the
+  same component as the version chip), a line saying that turning a switch off
+  clears what it captured, and a one-line DevTools hint. 320 px wide.
   A **System / Light / Dark** switch sits in the header; the choice is stored in
   `pmc:theme` and mirrored to `localStorage` so the popup paints the right theme
   before React starts. It affects the popup only — the panel follows the

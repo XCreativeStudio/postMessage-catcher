@@ -33,7 +33,9 @@ around three rules:
   with a Parsed / Text switch; the list shows the inner discriminator.
 - **History across reloads**: the worker keeps a per-tab ring buffer and persists
   a compact copy to `storage.session`, so you can open the panel after the bug.
-- **Recording controls**: per-tab recording plus a master switch.
+- **Recording controls**: per-tab recording plus a master switch. Turning either
+  switch off in the popup also clears what it was capturing; the panel's Record
+  pill only pauses.
 - **Popup theme switch**: System / Light / Dark, remembered across sessions.
 - **Local only**: no network, no telemetry, no remote code.
 
