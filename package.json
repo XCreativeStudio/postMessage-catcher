@@ -2,7 +2,7 @@
   "name": "postmessage-catcher",
   "description": "Capture, inspect and audit postMessage traffic between windows, iframes and workers.",
   "private": true,
-  "version": "3.0.0",
+  "version": "3.1.0",
   "type": "module",
   "license": "MIT",
   "repository": {

@@ -1,6 +1,6 @@
 # Release process
 
-<!-- release: 3.0.0 -->
+<!-- release: 3.1.0 -->
 
 ## 1. Prepare
 

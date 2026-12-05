@@ -1,6 +1,6 @@
 # Architecture
 
-<!-- release: 3.0.0 -->
+<!-- release: 3.1.0 -->
 
 This document describes how postMessage-catcher works at runtime and how the
 codebase is organised. Diagrams are Mermaid and render on GitHub.

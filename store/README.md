@@ -1,6 +1,6 @@
 # postMessage-catcher — Chrome Web Store submission
 
-<!-- release: 3.0.0 -->
+<!-- release: 3.1.0 -->
 
 Copy-paste sheet for updating the store. Assets are in [`assets/`](assets/); the
 public policy is [`../docs/privacy.md`](../docs/privacy.md); the end-to-end
@@ -8,7 +8,7 @@ release steps are in [`../docs/release-process.md`](../docs/release-process.md).
 
 - Dashboard: <https://chrome.google.com/webstore/devconsole>
 - Extension ID: `henlmhlhpgnkeecjjcbhhcfmecohnilo`
-- Current version: `3.0.0`
+- Current version: `3.1.0`
 - Homepage: <https://github.com/niexia/postMessage-catcher>
 - Support: <https://github.com/niexia/postMessage-catcher/issues>
 - Privacy policy: <https://github.com/niexia/postMessage-catcher/blob/main/docs/privacy.md>
@@ -31,7 +31,7 @@ upload a new package rather than editing only the dashboard.
 
 ### Description
 
-Plain text, **2212 / 16,000** characters. Paste the block:
+Plain text, **2359 / 16,000** characters. Paste the block:
 
 ```text
 postMessage-catcher shows the postMessage traffic of any page in a proper DevTools panel, instead of asking you to read a flooded console.
@@ -43,6 +43,7 @@ What you get:
 • Sender attribution you can trust: event.origin plus self / parent / child / other, even when the sender is cross-origin.
 • JSON string payloads are parsed automatically, with a Parsed / Text switch. That is how many widget and chat SDKs post their data.
 • History that survives reloads: the worker keeps a per-tab ring buffer, so you can open the panel after the bug happened.
+• Turning a recording switch off clears the messages it captured, so old traffic does not linger. The panel's Record pill only pauses the capture.
 • Search, sender filters, keyboard navigation (Cmd/Ctrl+F, arrow keys) and JSON export. The active detail tab is kept while you move between messages.
 
 Built to do no harm:
@@ -101,7 +102,7 @@ though the manifest requests no `host_permissions`, because the dashboard treats
 `storage` justification:
 
 ```text
-Stores the extension's settings (master switch, theme), per-tab recording flags, and the captured message history: payload snapshots, sender and receiver origins, page URLs, timestamps, frame and document ids. The DevTools panel reads this history so traffic captured before it was opened is not lost, and so the recording state survives service-worker restarts. Everything stays in chrome.storage on the user's device; nothing is transmitted, and the Clear action removes the buffered history.
+Stores the extension's settings (master switch, theme), per-tab recording flags, and the captured message history: payload snapshots, sender and receiver origins, page URLs, timestamps, frame and document ids. The DevTools panel reads this history so traffic captured before it was opened is not lost, and so the recording state survives service-worker restarts. Everything stays in chrome.storage on the user's device; nothing is transmitted, and the Clear action (or turning a switch off in the popup) removes the buffered history.
 ```
 
 Host permission justification:

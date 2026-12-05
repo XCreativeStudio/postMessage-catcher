@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.1.0
+
+[compare changes](https://github.com/niexia/postMessage-catcher/compare/v3.0.0...3.1.0)
+
+### Features
+
+- **popup:** Clear captured history when a switch is turned off ([a1e8140](https://github.com/niexia/postMessage-catcher/commit/a1e8140))
+
 ## [3.0.0] - 2026-11-15
 
 The v3 rewrite. Capture moved from the page console to a DevTools panel, from the

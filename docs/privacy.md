@@ -25,7 +25,7 @@ Everything stays on your device:
 | ----------------------- | ------------------------------------------------ | ----------------------------------------------------------- |
 | Settings                | `chrome.storage.local`                           | Until uninstalled                                           |
 | Per-tab recording flags | `chrome.storage.session`                         | Until the browser exits                                     |
-| Captured messages       | service-worker memory + `chrome.storage.session` | Capped per tab; cleared by **Clear** or when the tab closes |
+| Captured messages       | service-worker memory + `chrome.storage.session` | Capped per tab; cleared by **Clear**, by turning a switch off in the popup, or when the tab closes |
 
 Nothing is transmitted. There is no remote code, no remote fonts, no CDN, no
 `fetch` to a third party.
