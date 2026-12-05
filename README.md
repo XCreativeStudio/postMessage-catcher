@@ -91,7 +91,7 @@ v3 is not submitted yet.
 
 ## Development
 
-Requires Node 22+ and pnpm 12.
+Requires Node 22+ and pnpm 10 (pinned in `package.json`; Corepack reads it).
 
 ```bash
 pnpm dev          # WXT dev server
@@ -105,6 +105,10 @@ pnpm check        # compile + lint + test + build + probe smoke test
 pnpm zip          # .output/postmessage-catcher-<version>-chrome.zip
 pnpm store:assets # compose store images (set CHROME_BIN)
 pnpm changelog --minor   # bump version + prepend CHANGELOG.md
+
+pnpm cws:check    # verify Chrome Web Store credentials + read the live item
+pnpm cws:status   # published / submitted revision state
+pnpm cws:release  # upload the zip and submit it for review
 ```
 
 Branded Chrome no longer honours `--load-extension`, so the browser checks need
@@ -126,6 +130,22 @@ Chrome for Testing or Chromium.
 | `.agents/`                                    | Skills and notes for coding agents                            |
 | `legacy/`                                     | The v2 implementation, for reference                          |
 
+## Publishing
+
+Releases build a zip and attach it to a GitHub Release. Getting it into the
+Chrome Web Store takes a one-time setup — a Google Cloud service account, a key
+kept outside the repository, and an entry on the developer dashboard's Settings
+page — before `pnpm cws:release` can upload and submit for review. The full
+walkthrough, including how to handle the key, is in the
+[release process](docs/release-process.md#one-time-setup).
+
+`.cws.json` is git-ignored because it carries this publisher's ids; copy
+[`.cws.example.json`](.cws.example.json) and fill in your own. The service
+account key never enters the repository at all.
+
+Store listings, screenshots and privacy answers are still edited in the
+dashboard; the API uploads packages only.
+
 ## Privacy
 
 Everything is processed locally. See [docs/privacy.md](docs/privacy.md).
@@ -133,7 +153,8 @@ Everything is processed locally. See [docs/privacy.md](docs/privacy.md).
 ## Docs
 
 - [Architecture](docs/architecture.md) — how capture, routing and the panel work.
-- [Release process](docs/release-process.md) — changelog, store assets, zip, tag.
+- [Release process](docs/release-process.md) — changelog, store assets, zip, tag,
+  and the one-time Chrome Web Store API setup.
 - [Research notes](docs/architecture-research.md) — the November 2026 groundwork.
 - [Changelog](CHANGELOG.md).
 

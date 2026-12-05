@@ -114,20 +114,36 @@ with a different body than `CHANGELOG.md`.
 
 ### 7. Chrome Web Store
 
-**Manual.** Do not claim an automated submit.
+Upload and review submission use `cws-release` (Chrome Web Store API v2,
+service-account auth). The procedure and error codes live in the
+`chrome-web-store-publish` skill; `docs/release-process.md` §6 has the one-time
+setup.
 
-1. Upload `.output/postmessage-catcher-X.Y.Z-chrome.zip` in the Developer
-   Dashboard.
+```bash
+cp .cws.example.json .cws.json    # first time only; fill in local publisher/item ids
+pnpm cws:check     # prove the key works and read the live item state
+rm -f .output/*-chrome.zip && pnpm zip   # the CLI rejects an ambiguous glob match
+pnpm cws:release   # upload + submit for review; print the state
+pnpm cws:status    # re-read it later
+```
+
+Do not run this without explicit permission — it puts the build in front of
+reviewers. `release` uses `DEFAULT_PUBLISH`, so approval deploys without a second
+manual step; pass `--staged` when a human should choose when to deploy.
+
+1. Upload with `pnpm cws:release` (or the exact zip as an argument).
 2. Update the listing from `store/README.md`; upload three 1280×800 screenshots,
-   the 440×280 tile, the 1400×560 marquee, and the 128×128 icon.
+   the 440×280 tile, the 1400×560 marquee, and the 128×128 icon. The API cannot
+   touch the listing.
 3. Fill Privacy practices from `store/README.md`; remote code = No; the privacy
    policy URL must be live.
-4. Paste the reviewer steps; confirm distribution and submit.
-5. Report the review state.
+4. Paste the reviewer steps and confirm distribution in the dashboard.
+5. Report the state from `cws status`: only `PUBLISHED` in
+   `publishedItemRevisionStatus` means live; anything else is still in review.
+   Submission is not approval.
 
-The Chrome Web Store API v1 retired on 2026-10-15. API v2 needs OAuth/service
-account setup; treat it as a separate migration with its own tests, not a release
-step.
+The Chrome Web Store API v1 retired on 2026-10-15. The v2 CLI covers upload,
+publish, status and cancel only; reviews, metrics and rollback remain manual.
 
 ## Guardrails
 
@@ -137,6 +153,11 @@ step.
 - Do not lower the version; the store requires an increase.
 - Do not skip `pnpm check`; CI enforces it. Do not add a second store document.
 - Do not run `pnpm store:assets` with branded Chrome; it cannot load the build.
+- Do not commit, echo, or log the service-account key; it never enters the
+  repository, `.cws.json`, or a commit message.
+- Do not commit `.cws.json` or force-add it past `.gitignore`: it carries the
+  publisher id. The committed template is `.cws.example.json`.
+- Do not claim a store submission is live because `cws:release` exited 0.
 - If a step fails, stop and report the exact command, output, and remaining
   state. Do not tag a partial release.
 
